@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from stream_corpus import stream_hf, stream_parquet
 sys.path.insert(0,str(Path(__file__).resolve().parents[3]/"collector"))
 from http_normalization import normalize
+from evidence_fidelity import assess
 
 def probe(rows,limit):
     key=secrets.token_bytes(32)
@@ -57,6 +58,9 @@ def probe(rows,limit):
             reason="normalizer_rejected"
             evidence=normalize(key=key,method=method,query=query,headers=list(headers.items()),body=b"")
             counts["normalized_metadata"]+=1
+            fidelity=assess(body,key=key,method=method,headers=list(headers.items()))
+            counts["fidelity:"+fidelity["fidelity"]]+=1
+            counts["fidelity_reason:"+fidelity["reason"]]+=1
         except (ValueError,TypeError,KeyError,UnicodeError,RecursionError):
             counts["invalid_or_unsupported"]+=1
             counts["rejection:"+reason]+=1
