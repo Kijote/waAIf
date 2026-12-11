@@ -1,0 +1,4 @@
+services:
+  waf:
+    environment:
+      MODSEC_AUDIT_LOG_PARTS: ABCHZ
