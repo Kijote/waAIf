@@ -44,6 +44,8 @@ jobs:
           PY
       - name: Test fidelity projection
         run: python -m unittest discover -s collector -p test_evidence_fidelity.py
+      - name: Test source parameter projection
+        run: python -m unittest discover -s collector -p test_external_parameters.py
       - name: Stream at most 10000 records
         run: |
           ulimit -c 0
