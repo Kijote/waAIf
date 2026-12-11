@@ -2,3 +2,20 @@ services:
   waf:
     environment:
       MODSEC_AUDIT_LOG_PARTS: ABCHZ
+  nginx:
+    volumes:
+      - ./configs/nginx/mirror-gateway.conf:/etc/nginx/conf.d/waf-gateway.conf:ro
+    depends_on: [app, waf, mirror]
+  mirror:
+    image: python:3.12-alpine
+    working_dir: /srv
+    volumes:
+      - ./app:/srv:ro
+    command: ["python", "mirror.py"]
+    networks: [lab]
+    read_only: true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "2"
