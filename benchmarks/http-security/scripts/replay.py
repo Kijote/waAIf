@@ -46,8 +46,10 @@ def main():
                 try:
                     with opener.open(args.base_url.rstrip("/") + path, timeout=5) as response:
                         event["http_status"] = response.status
+                        event["request_id"] = response.headers.get("X-Request-ID")
                 except HTTPError as error:
                     event["http_status"] = error.code
+                    event["request_id"] = error.headers.get("X-Request-ID")
                 out.write(json.dumps(event) + "\n")
     print(f"Wrote {args.output}")
 
