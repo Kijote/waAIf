@@ -66,3 +66,20 @@ jobs:
       - name: Cleanup
         if: always()
         run: docker compose -f compose.yaml -f compose.waf.yaml down -v
+  body-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: benchmarks/http-security
+    steps:
+      - uses: actions/checkout@v5
+      - name: Start synthetic body lab
+        run: |
+          docker compose -f compose.yaml -f compose.waf.yaml -f compose.body.yaml up -d
+          curl --noproxy '*' --fail --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:8090/health
+      - name: Capture and project synthetic requests
+        run: python3 scripts/body_pipeline.py
+      - name: Cleanup
+        if: always()
+        run: docker compose -f compose.yaml -f compose.waf.yaml -f compose.body.yaml down -v
