@@ -23,9 +23,9 @@ def features(envelope):
     pairs(envelope["query"], ["query"])
     body = envelope["body"]
     if body["state"] == "parsed":
-        if body["format"] == "json":
+        if body["format"] in ("json", "xml", "multipart"):
             for node in body["projection"]["nodes"]:
-                add(["body", "json"] + node["path"], node["type"],
+                add(["body", body["format"]] + node["path"], node["type"],
                     **{k:v for k,v in node.items() if k not in ("path","type")})
         elif body["format"] == "form":
             pairs(body["projection"], ["body", "form"])
