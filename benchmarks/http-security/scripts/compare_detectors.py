@@ -79,8 +79,9 @@ def main():
         state = model.evaluate("/api/items", "POST", project(body.encode()))["state"]
         if state == "insufficient_baseline":
             raise RuntimeError("unexpected abstention")
-        # Any CRS rule message is an alert proxy, not a blocking verdict.
-        crs = bool(event["rule_ids"])
+        # CRS 949110 is the inbound anomaly threshold evaluation rule.
+        # DetectionOnly logs its match without actually blocking the request.
+        crs = 949110 in {int(rule) for rule in event["rule_ids"]}
         waaif = state == "anomalous"
         rows.append(dict(category=category, malicious=malicious, crs=crs,
                          waaif=waaif, combined=crs or waaif))
@@ -93,6 +94,7 @@ def main():
     result["complementary_true_positives"] = sum(r["malicious"] and r["waaif"] and not r["crs"] for r in rows)
     result["additional_false_positives"] = sum(not r["malicious"] and r["waaif"] and not r["crs"] for r in rows)
     result["fixture_count"] = len(rows)
+    result["crs_criterion"] = "inbound_threshold_rule_949110"
     print(json.dumps(result, sort_keys=True))
 
 
