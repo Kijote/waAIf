@@ -30,3 +30,19 @@ nginx writes structured JSONL access logs into a Docker volume. The replay tool 
 - This configuration is **not production hardened**; it exposes only loopback port 8088.
 - The nginx container uses an explicitly pinned major/minor tag but not an immutable image digest; production-quality reproducibility requires digest pinning.
 - Do not publish benchmarks or superiority claims before the full protocol is implemented and run.
+
+## Optional WAF sensor experiment
+
+Synthetic traffic only. Do not connect production traffic.
+
+```sh
+docker compose -f compose.yaml -f compose.waf.yaml up -d
+python3 scripts/waf_smoke.py
+docker compose -f compose.yaml -f compose.waf.yaml down -v
+```
+
+The baseline remains on loopback port 8088; the optional official CRS nginx image listens on 8089 and proxies to the same app. The image digest is taken from the upstream CRS test compose configuration. DetectionOnly is requested, request body inspection enabled and response body inspection disabled. The smoke test checks status parity and counts JSON audit transactions and rule messages. It does not establish detection accuracy or semantic preservation.
+
+Audit parts AHZ reduce capture but do not guarantee redaction: transaction metadata, matched values and error logs can contain sensitive information. Container logs are bounded and not uploaded as artifacts. No production data, raw evidence export or external model calls are permitted.
+
+The WAF is synchronous in its own request path. waAIf remains independent. Shared request IDs across WAF and baseline collectors, body evidence extraction, sanitization, failure isolation, and latency/resource benchmarking are not yet implemented or validated.
