@@ -26,7 +26,7 @@ jobs:
           repo = "burpheart/Internet-background-noise"
           revision = "a92ffd4bb88d12a9c8860c375d4135fe24d0c4ce"
           api = HfApi()
-          converted = api.dataset_info(repo, revision="refs/convert/parquet", token=False, timeout=20)
+          converted = api.dataset_info(repo, revision="5509dee37b52cb7dc680bee3484b21c7da5ebdde", token=False, timeout=20)
           conversion_revision = converted.sha
           print("Original source revision:", revision)
           print("Parquet conversion revision:", conversion_revision)
@@ -42,6 +42,8 @@ jobs:
           with open("/tmp/waaif-parquet-url", "w") as f:
               f.write(hf_hub_url(repo, candidates[0], repo_type="dataset", revision=conversion_revision))
           PY
+      - name: Test fidelity projection
+        run: python -m unittest discover -s collector -p test_evidence_fidelity.py
       - name: Stream at most 10000 records
         run: |
           ulimit -c 0
