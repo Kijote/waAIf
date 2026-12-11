@@ -34,3 +34,7 @@ Report confusion matrices, precision, recall, false-positive rate, abstention, c
 ## Acceptance
 
 No claim of superiority from the regression fixture alone. Report failures and negative results. Do not enable automatic mitigation. Keep all replay targets isolated and explicitly authorized.
+
+## Synthetic generator v1
+
+Run from the benchmark directory: python3 scripts/generate_corpus.py --output /tmp/waaif-corpus.jsonl. The generator produces 11,000 records: 10,000 benign and 1,000 hypothetical contract violations, across five route families and four formats. Group-based splits are 60/20/20. Stable IDs, seed, source, label rationale and format are recorded. Only benign training rows may train the detector. The generator uses shared templates across splits, so group isolation is not independent template or application isolation. Five families are synthetic route names, not five independent applications. Negative values and missing required fields are the only violation classes; no security dataset is included. The manifest is generated on demand, not committed. No detector evaluation or HTTP replay of this corpus has been performed yet. Unit tests check counts, determinism and group isolation; CI pending. Next: independent templates, richer benign variation, contract validation, offline evaluation and licensed security sources.
