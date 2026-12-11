@@ -25,13 +25,22 @@ jobs:
           from huggingface_hub import HfApi, hf_hub_url
           repo = "burpheart/Internet-background-noise"
           revision = "a92ffd4bb88d12a9c8860c375d4135fe24d0c4ce"
-          files = HfApi().list_repo_files(repo, repo_type="dataset", revision=revision, token=False)
-          candidates = sorted(f for f in files if f.endswith(".parquet") and "http_2024" in f)
+          api = HfApi()
+          converted = api.dataset_info(repo, revision="refs/convert/parquet", token=False, timeout=20)
+          conversion_revision = converted.sha
+          print("Original source revision:", revision)
+          print("Parquet conversion revision:", conversion_revision)
+          files = api.list_repo_files(repo, repo_type="dataset", revision=conversion_revision, token=False)
+          parquet = sorted(f for f in files if f.endswith(".parquet"))
+          print("Parquet paths:", parquet[:20])
+          candidates = [f for f in parquet if "http_2024" in f.split("/")]
+          if not candidates:
+              candidates = [f for f in parquet if "http_2024" in f]
           if not candidates:
               raise SystemExit("No matching parquet shard in pinned revision")
           print("Selected shard:", candidates[0])
           with open("/tmp/waaif-parquet-url", "w") as f:
-              f.write(hf_hub_url(repo, candidates[0], repo_type="dataset", revision=revision))
+              f.write(hf_hub_url(repo, candidates[0], repo_type="dataset", revision=conversion_revision))
           PY
       - name: Stream at most 10000 records
         run: |
