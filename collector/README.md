@@ -22,3 +22,11 @@ The experimental semantic_evidence module accepts a bounded synthetic JSON objec
 The comparison test uses four synthetic cases with identical HTTP metadata but different identity relations and requested roles. It tests information preservation, not malicious intent or authorization decisions.
 
 The actor field is synthetic and untrusted. Real actor identity must come from authenticated application context, not client-controlled JSON. Keys require installation/tenant scoping, secure provisioning and rotation before deployment. Pseudonyms remain sensitive. This module is not a generic sanitizer and may discard attack-relevant content in unknown fields. No live body capture, WAF body persistence, raw evidence buffer, external model or production integration is enabled.
+
+## Unknown-schema structural projection
+
+The synthetic structural_evidence module emits keyed field references, container counts, primitive types and string length buckets. It excludes values and skips subtrees with selected sensitive field names. The sensitive-name list is not a comprehensive classifier. The output can still disclose structure and approximate lengths and must be treated as sensitive.
+
+Input is limited to 16 KiB, depth 12 and 512 emitted nodes. Duplicate keys and non-finite numbers are rejected. These are projection limits, not a complete resource-isolation boundary. Output size can exceed input size; production integration requires explicit output and storage quotas.
+
+Stable field references allow schema drift comparisons within a key scope. They do not preserve field meaning or unknown string semantics. This is a structural signal, not a semantic sanitizer. Live capture and external export remain disabled.
