@@ -64,3 +64,9 @@ docker compose -f compose.yaml -f compose.waf.yaml -f compose.body.yaml down -v
 ```
 
 The test submits three synthetic JSON POST requests through port 8090, checks exact captured body equality using gateway IDs, projects captured bodies into in-memory SQLite and compares two normal shapes against one changed shape. It prints counts only. This is a fixture-driven integration test, not a continuous collector or trained detector. No live traffic, external models, durable evidence database or production retention policy is enabled.
+
+### Comparative detector fixture benchmark
+
+Run python3 scripts/compare_detectors.py with the synthetic body overlay running. Forty generated training examples establish a frozen integer-item baseline. Thirty-five separate HTTP requests test common shapes (20), benign optional fields (5), hypothetical contract violations (5) and same-shape policy violations (5). Labels describe hypothetical API policy, not demonstrated exploits. The application accepts these requests. CRS alert means any extracted rule ID, not a calibrated blocking decision. Combined means either detector alerts.
+
+The script reports confusion matrices, precision, recall, false-positive rate, category breakdown, complementary true positives and additional false positives. Only aggregate counts are printed. The dataset is deliberately small and constructed to expose limitations, not estimate production accuracy. No latency, CPU, RAM, attack corpus or CrowdSec comparison is included yet. Raw audit logging remains synthetic-only.
