@@ -20,7 +20,11 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(400)
             return
         try:
-            json.loads(self.rfile.read(size))
+            raw = self.rfile.read(size)
+            if self.headers.get_content_type() == "application/json":
+                json.loads(raw)
+            elif self.headers.get_content_type() not in ("application/xml", "application/x-www-form-urlencoded", "multipart/form-data"):
+                raise ValueError("unsupported fixture")
         except ValueError:
             self.send_error(400)
             return
