@@ -20,3 +20,25 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s benchmarks/http-security/scripts -v
+  docker-correlation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: benchmarks/http-security
+    steps:
+      - uses: actions/checkout@v5
+      - name: Start lab
+        run: |
+          docker compose up -d
+          curl --noproxy '*' --fail --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:8088/health
+      - name: Replay and correlate
+        run: |
+          python3 scripts/replay.py --scenario legitimate --repeats 10 --output /tmp/legitimate.jsonl
+          python3 scripts/replay.py --scenario reconnaissance --repeats 10 --output /tmp/reconnaissance.jsonl
+          cat /tmp/legitimate.jsonl /tmp/reconnaissance.jsonl > /tmp/truth.jsonl
+          docker compose exec -T nginx cat /var/log/nginx/access.jsonl > /tmp/nginx.jsonl
+          python3 scripts/correlate.py /tmp/truth.jsonl /tmp/nginx.jsonl
+      - name: Cleanup
+        if: always()
+        run: docker compose down -v
