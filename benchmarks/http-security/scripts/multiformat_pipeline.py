@@ -1,4 +1,6 @@
 """Synthetic loopback integration. No raw audit data printed."""
+import base64
+import time
 import json
 import secrets
 import subprocess
@@ -36,6 +38,7 @@ def main():
                 expected[rid]=(media,raw,state)
     output=subprocess.check_output(COMPOSE+["logs","--no-log-prefix","waf"],text=True,stderr=subprocess.DEVNULL)
     captured={}
+    audit_headers={}
     diagnostics=[]
     for line in output.splitlines():
         try:
@@ -51,8 +54,9 @@ def main():
         req=row["transaction"]["request"]
         headers=list(req["headers"].items())
         media=next((v for k,v in headers if k.lower()=="content-type"),None)
-        if rid in captured or media!=expected[rid][0]:
+        if rid in audit_headers or media!=expected[rid][0]:
             raise RuntimeError("audit correlation mismatch")
+        audit_headers[rid]=headers
         body=req.get("body")
         if not isinstance(body,str) or body.encode()!=expected[rid][1]:
             diagnostics.append({"format":expected[rid][0].split(";")[0],"state":"missing" if body is None else "changed","expected_bytes":len(expected[rid][1]),"captured_bytes":len(body.encode()) if isinstance(body,str) else None})
@@ -60,8 +64,31 @@ def main():
         captured[rid]=(headers,body.encode())
     if diagnostics:
         print(json.dumps({"audit_fidelity_failures":diagnostics}),flush=True)
-    if set(captured)!=set(expected):
-        raise RuntimeError("incomplete capture")
+    if set(audit_headers)!=set(expected):
+        raise RuntimeError("incomplete WAF correlation")
+    for attempt in range(10):
+        mirror={}
+        output=subprocess.check_output(COMPOSE+["logs","--no-log-prefix","mirror"],text=True,stderr=subprocess.DEVNULL)
+        for line in output.splitlines():
+            try:
+                row=json.loads(line)
+            except ValueError:
+                continue
+            rid=row.get("request_id")
+            if rid not in expected:
+                continue
+            if rid in mirror or row["content_type"]!=expected[rid][0]:
+                raise RuntimeError("mirror correlation mismatch")
+            raw=base64.b64decode(row["body_b64"],validate=True)
+            if raw!=expected[rid][1]:
+                raise RuntimeError("mirror fidelity mismatch")
+            mirror[rid]=(audit_headers[rid],raw)
+        if set(mirror)==set(expected):
+            break
+        time.sleep(0.5)
+    if set(mirror)!=set(expected):
+        raise RuntimeError("incomplete mirror capture")
+    captured=mirror
     counts={}
     for rid,(media,raw,state) in expected.items():
         model,normal=models[media]
