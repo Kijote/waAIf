@@ -11,12 +11,20 @@ from stream_corpus import stream_hf, stream_parquet
 sys.path.insert(0,str(Path(__file__).resolve().parents[3]/"collector"))
 from http_normalization import normalize
 from evidence_fidelity import assess
+from external_parameters import parameter_projection, digest_status
 
 def probe(rows,limit):
     key=secrets.token_bytes(32)
     counts=Counter()
     for row in itertools.islice(rows,limit):
         counts["records"]+=1
+        for field in ("BodyParam","UriParam"):
+            state, projection = parameter_projection(row.get(field),key)
+            counts[field+":"+state]+=1
+            if projection is not None:
+                counts[field+":nonempty_structure"]+=int(len(projection["nodes"])>1)
+        for field, digest in (("Body","Body_hash"),("Data","Data_hash")):
+            counts[field+":digest:"+digest_status(row.get(field),row.get(digest))]+=1
         try:
             reason="missing_fields"
             method=row["Method"]
