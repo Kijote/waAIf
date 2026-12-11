@@ -45,4 +45,5 @@ jobs:
       - name: Stream at most 10000 records
         run: |
           ulimit -c 0
-          python benchmarks/http-security/scripts/honeypot_probe.py --url "$(cat /tmp/waaif-parquet-url)" --limit 10000
+          python -c "import duckdb; duckdb.connect().execute('INSTALL httpfs')"
+          /usr/bin/time -v python benchmarks/http-security/scripts/honeypot_probe.py --url "$(cat /tmp/waaif-parquet-url)" --limit 10000
