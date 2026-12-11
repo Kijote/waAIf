@@ -1,0 +1,36 @@
+# CORPUS-001 — Independent HTTP evaluation corpus
+
+Status: proposed protocol, not a completed corpus.
+
+## Objectives
+
+Measure complementary detection, false alarms, abstention and generalization without optimizing against the final holdout. Preserve the 35-request benchmark as a regression fixture only.
+
+## Corpus tracks
+
+- Synthetic API contracts: catalog, orders, accounts, search and uploads; optional fields, valid novel combinations, invalid cross-field combinations, arrays, nested objects, boundary values and schema evolution.
+- Benign behavior: independently generated normal and rare legitimate requests, client versions, error responses, bursts and retries.
+- Security evaluation: independently labeled public defensive benchmark datasets and isolated authorized lab traffic. Distinguish confirmed malicious behavior from hypothetical contract violations and unusual benign behavior.
+- Operational evaluation: chronological sequences, endpoint drift, incomplete evidence and collector failure.
+
+Candidate external sources: OWASP CRS regression tests, CSIC 2010 HTTP dataset, and HTTP portions of suitable public intrusion datasets. Verify provenance, license, redistribution rights, privacy, label quality and suitability before importing. Do not commit raw credentials, customer traffic or restricted datasets. Historical corpora are not representative of modern APIs by themselves.
+
+## Proposed initial targets
+
+10,000 benign requests, 1,000 independently labeled policy-violation fixtures and 1,000 security evaluation examples, across at least five application families. These are planning targets, not achieved counts. Keep security and policy-violation metrics separate.
+
+## Splits and leakage controls
+
+Use training, validation and final holdout partitions. Group by template, source, application and session; prevent near-duplicate variants crossing partitions. Include application-held-out and chronological evaluations. Freeze preprocessing, model and thresholds before final evaluation. Do not tune against the final holdout. Use a new versioned holdout if it is exposed during development.
+
+## Manifest and labels
+
+Each fixture needs stable ID, source, source version, license status, application family, route template, method, scenario group, split, label type, label rationale and expected evidence availability. Keep request content separate from labels. Labels must not be detector outputs. Record ambiguous cases separately.
+
+## Metrics
+
+Report confusion matrices, precision, recall, false-positive rate, abstention, coverage, complementary detections and additional false alarms by family and label type. Compare exact-shape and field models with identical training and CRS threshold matches with positive and negative controls. Report confidence intervals and sample counts. Measure performance separately. Zero false positives in 10,000 independent benign observations still implies an approximate 95% upper bound of 300 per million under binomial assumptions; much larger representative samples are needed for production claims.
+
+## Acceptance
+
+No claim of superiority from the regression fixture alone. Report failures and negative results. Do not enable automatic mitigation. Keep all replay targets isolated and explicitly authorized.
