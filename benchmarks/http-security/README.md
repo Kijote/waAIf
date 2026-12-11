@@ -45,4 +45,10 @@ The baseline remains on loopback port 8088; the optional official CRS nginx imag
 
 Audit parts AHZ reduce capture but do not guarantee redaction: transaction metadata, matched values and error logs can contain sensitive information. Container logs are bounded and not uploaded as artifacts. No production data, raw evidence export or external model calls are permitted.
 
-The WAF is synchronous in its own request path. waAIf remains independent. Shared request IDs across WAF and baseline collectors, body evidence extraction, sanitization, failure isolation, and latency/resource benchmarking are not yet implemented or validated.
+The WAF is synchronous in its own request path. waAIf remains independent. Production-grade shared request IDs, body evidence extraction, sanitization, failure isolation, and latency/resource benchmarking are not yet implemented or validated.
+
+### Synthetic correlation gateway
+
+Port 8090 routes through a separate nginx listener to the WAF. The gateway overwrites the incoming X-Request-ID header and logs its own generated ID. Audit part B is enabled solely for synthetic correlation testing; it can expose full request headers including credentials. Never use this configuration for real traffic. Direct port 8089 is not a trusted correlation source.
+
+The adapter retains only the correlation ID, HTTP status and numeric rule IDs. The smoke test joins four gateway requests to WAF audit events and rejects missing or duplicate matches. This is an in-memory test adapter, not a durable or streaming collector. Production integration must establish a trusted boundary, avoid raw header persistence and measure resource overhead.
