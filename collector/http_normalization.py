@@ -2,7 +2,9 @@
 import hashlib
 import hmac
 import re
+import xml.etree.ElementTree as ET
 from urllib.parse import parse_qsl
+from http_extra_formats import project_extra
 from structural_evidence import project_structure, KNOWN_FIELDS
 
 MAX_BYTES = 16384
@@ -44,7 +46,7 @@ def normalize(*, key, method, query=b"", headers=(), body=b""):
             raise ValueError("invalid header value")
         name = name.lower()
         if name == "content-type":
-            content_types.append(value.split(";", 1)[0].strip().lower())
+            content_types.append(value)
         if name == "cookie":
             cookie_count += 1
         if name not in SENSITIVE:
@@ -55,7 +57,7 @@ def normalize(*, key, method, query=b"", headers=(), body=b""):
     if len(content_types) > 1:
         result["body"] = {"state": "ambiguous_content_type"}
     elif body:
-        media = content_types[0] if content_types else ""
+        media = content_types[0].split(";",1)[0].strip().lower() if content_types else ""
         try:
             if media == "application/json":
                 result["body"] = {"state": "parsed", "format": "json",
@@ -63,8 +65,11 @@ def normalize(*, key, method, query=b"", headers=(), body=b""):
             elif media == "application/x-www-form-urlencoded":
                 result["body"] = {"state": "parsed", "format": "form",
                                   "projection": fields(body, b"form:v1")}
+            elif media in ("application/xml", "text/xml", "multipart/form-data"):
+                result["body"] = {"state": "parsed", "format": "multipart" if media.startswith("multipart") else "xml",
+                                  "projection": project_extra(body, content_types[0], key)}
             else:
                 result["body"] = {"state": "unsupported", "size_bucket": len(body).bit_length()}
-        except (ValueError, UnicodeError, RecursionError):
+        except (ValueError, UnicodeError, RecursionError, ET.ParseError):
             result["body"] = {"state": "invalid"}
     return result
