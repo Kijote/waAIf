@@ -7,7 +7,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
-from stream_corpus import stream_hf
+from stream_corpus import stream_hf, stream_parquet
 sys.path.insert(0,str(Path(__file__).resolve().parents[3]/"collector"))
 from http_normalization import normalize
 
@@ -35,13 +35,27 @@ def probe(rows,limit):
             # Escaped bodies cannot establish original wire fidelity.
             if body:
                 counts["body_fidelity_unverified"]+=1
-                continue
             reason="invalid_target"
-            parts=urlsplit(target)
-            if parts.scheme or parts.netloc or not parts.path.startswith("/"):
-                raise ValueError()
+            query=b""
+            try:
+                parts=urlsplit(target)
+                if target=="*":
+                    kind="asterisk"
+                elif method=="CONNECT" and not target.startswith("/"):
+                    kind="authority_candidate"
+                elif parts.scheme in ("http","https") and parts.netloc:
+                    kind="absolute"
+                elif target.startswith("/") and not parts.netloc and not parts.fragment:
+                    kind="origin"
+                else:
+                    kind="unclassified"
+                if kind in ("origin","absolute"):
+                    query=parts.query.encode()
+            except ValueError:
+                kind="unclassified"
+            counts["target:"+kind]+=1
             reason="normalizer_rejected"
-            evidence=normalize(key=key,method=method,query=parts.query.encode(),headers=list(headers.items()),body=b"")
+            evidence=normalize(key=key,method=method,query=query,headers=list(headers.items()),body=b"")
             counts["normalized_metadata"]+=1
         except (ValueError,TypeError,KeyError,UnicodeError,RecursionError):
             counts["invalid_or_unsupported"]+=1
@@ -50,12 +64,15 @@ def probe(rows,limit):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("--revision",required=True)
+    p.add_argument("--revision")
+    p.add_argument("--url")
     p.add_argument("--limit",type=int,default=1000)
     a=p.parse_args()
     if not 1<=a.limit<=100000:
         p.error("invalid limit")
-    rows=stream_hf("burpheart/Internet-background-noise",a.revision,"http_2024")
+    if bool(a.url)==bool(a.revision):
+        p.error("provide exactly one source")
+    rows=stream_parquet(a.url,limit=a.limit) if a.url else stream_hf("burpheart/Internet-background-noise",a.revision,"http_2024")
     iterator=iter(rows)
     try:
         result=probe(iterator,a.limit)
