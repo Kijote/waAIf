@@ -18,23 +18,22 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: pip install 'datasets==3.6.0'
-      - name: Resolve public revision and inspect split metadata
+      - run: pip install 'duckdb==1.4.3' 'huggingface_hub==0.36.0'
+      - name: Resolve pinned public parquet shard
         run: |
           python - <<'PY'
-          from huggingface_hub import HfApi
-          from datasets import get_dataset_split_names
+          from huggingface_hub import HfApi, hf_hub_url
           repo = "burpheart/Internet-background-noise"
-          info = HfApi().dataset_info(repo, revision='a92ffd4bb88d12a9c8860c375d4135fe24d0c4ce', token=False, timeout=20)
-          print("Dataset revision:", info.sha)
-          splits = get_dataset_split_names(repo, revision=info.sha, trust_remote_code=False, token=False)
-          print("Available splits:", splits)
-          if "http_2024" not in splits:
-              raise SystemExit("Expected split unavailable; review source schema")
-          with open("/tmp/waaif-revision", "w") as f:
-              f.write(info.sha)
+          revision = "a92ffd4bb88d12a9c8860c375d4135fe24d0c4ce"
+          files = HfApi().list_repo_files(repo, repo_type="dataset", revision=revision, token=False)
+          candidates = sorted(f for f in files if f.endswith(".parquet") and "http_2024" in f)
+          if not candidates:
+              raise SystemExit("No matching parquet shard in pinned revision")
+          print("Selected shard:", candidates[0])
+          with open("/tmp/waaif-parquet-url", "w") as f:
+              f.write(hf_hub_url(repo, candidates[0], repo_type="dataset", revision=revision))
           PY
-      - name: Stream at most 1000 records
+      - name: Stream at most 10000 records
         run: |
           ulimit -c 0
-          python benchmarks/http-security/scripts/honeypot_probe.py --revision "$(cat /tmp/waaif-revision)" --limit 1000
+          python benchmarks/http-security/scripts/honeypot_probe.py --url "$(cat /tmp/waaif-parquet-url)" --limit 10000
