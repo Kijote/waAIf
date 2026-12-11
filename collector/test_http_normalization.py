@@ -23,7 +23,7 @@ class NormalizationTests(unittest.TestCase):
 
     def test_invalid_and_unsupported(self):
         for body, media, state in [(b"x=%GG","application/x-www-form-urlencoded","invalid"),
-                                   (b"<x/>","application/xml","unsupported"),
+                                   (b"x","application/octet-stream","unsupported"),
                                    (b'{"x":1,"x":2}',"application/json","invalid")]:
             self.assertEqual(self.run_adapter(headers=[("Content-Type",media)],body=body)["body"]["state"],state)
         self.assertEqual(self.run_adapter(headers=[("Content-Type","application/json")]*2,body=b"{}")["body"]["state"],"ambiguous_content_type")
