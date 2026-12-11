@@ -9,6 +9,7 @@ from waf_smoke import NoRedirect
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "collector"))
 from behavioral import BehavioralBaseline
+from field_baseline import FieldBaseline
 from structural_evidence import project_structure
 from waf_evidence import extract
 
@@ -34,6 +35,17 @@ def main():
     for i in range(40):
         model.train("/api/items", "POST", project(json.dumps({"item": i}).encode()), approved=True)
     model.freeze()
+    field_model = FieldBaseline()
+    shape_model = BehavioralBaseline()
+    for i in range(40):
+        payload = {"item": i}
+        if i % 4 == 0:
+            payload["note"] = "approved-training"
+        sample = project(json.dumps(payload).encode())
+        field_model.train("/api/items", "POST", sample, approved=True)
+        shape_model.train("/api/items", "POST", sample, approved=True)
+    field_model.freeze()
+    shape_model.freeze()
     # Labels represent fixture intent under a hypothetical integer-only API contract.
     # The demo application does not enforce this contract or demonstrate exploitation.
     cases = [
@@ -97,19 +109,24 @@ def main():
         # DetectionOnly logs its match without actually blocking the request.
         crs = 949110 in {int(rule) for rule in event["rule_ids"]}
         waaif = state == "anomalous"
+        projected = project(body.encode())
+        field = field_model.evaluate("/api/items", "POST", projected)["state"] == "anomalous"
+        shape = shape_model.evaluate("/api/items", "POST", projected)["state"] == "anomalous"
         rows.append(dict(category=category, malicious=malicious, crs=crs,
-                         waaif=waaif, combined=crs or waaif))
+                         waaif=waaif, combined=crs or waaif, field=field,
+                         shape_matched_training=shape, combined_field=crs or field))
     if control_matches != [True]:
         raise RuntimeError("CRS threshold positive control failed")
     if seen != set(expected):
         raise RuntimeError("incomplete audit coverage")
-    result = {d: metrics(rows, d) for d in ("crs", "waaif", "combined")}
+    result = {d: metrics(rows, d) for d in ("crs", "waaif", "combined", "field", "shape_matched_training", "combined_field")}
     result["categories"] = {c: {d: metrics([r for r in rows if r["category"] == c], d)
-                                for d in ("crs", "waaif", "combined")}
+                                for d in ("crs", "waaif", "combined", "field", "shape_matched_training", "combined_field")}
                             for c in sorted({r["category"] for r in rows})}
     result["complementary_true_positives"] = sum(r["malicious"] and r["waaif"] and not r["crs"] for r in rows)
     result["additional_false_positives"] = sum(not r["malicious"] and r["waaif"] and not r["crs"] for r in rows)
     result["fixture_count"] = len(rows)
+    result["training_note"] = "field and shape_matched_training share 40 samples including 10 optional-field examples; original waaif retains original training"
     result["crs_criterion"] = "inbound_threshold_rule_949110"
     print(json.dumps(result, sort_keys=True))
 
