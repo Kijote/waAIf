@@ -72,7 +72,7 @@ def main():
         p.error("invalid limit")
     if bool(a.url)==bool(a.revision):
         p.error("provide exactly one source")
-    rows=stream_parquet(a.url,limit=a.limit) if a.url else stream_hf("burpheart/Internet-background-noise",a.revision,"http_2024")
+    rows=stream_parquet(a.url,limit=a.limit,honeypot=True) if a.url else stream_hf("burpheart/Internet-background-noise",a.revision,"http_2024")
     iterator=iter(rows)
     try:
         result=probe(iterator,a.limit)
