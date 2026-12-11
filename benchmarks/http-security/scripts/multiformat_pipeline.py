@@ -36,6 +36,7 @@ def main():
                 expected[rid]=(media,raw,state)
     output=subprocess.check_output(COMPOSE+["logs","--no-log-prefix","waf"],text=True,stderr=subprocess.DEVNULL)
     captured={}
+    diagnostics=[]
     for line in output.splitlines():
         try:
             row=json.loads(line)
@@ -54,8 +55,11 @@ def main():
             raise RuntimeError("audit correlation mismatch")
         body=req.get("body")
         if not isinstance(body,str) or body.encode()!=expected[rid][1]:
-            raise RuntimeError("audit body unavailable or changed")
+            diagnostics.append({"format":expected[rid][0].split(";")[0],"state":"missing" if body is None else "changed","expected_bytes":len(expected[rid][1]),"captured_bytes":len(body.encode()) if isinstance(body,str) else None})
+            continue
         captured[rid]=(headers,body.encode())
+    if diagnostics:
+        print(json.dumps({"audit_fidelity_failures":diagnostics}),flush=True)
     if set(captured)!=set(expected):
         raise RuntimeError("incomplete capture")
     counts={}
