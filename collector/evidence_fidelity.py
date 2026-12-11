@@ -21,6 +21,6 @@ def assess(body, *, key, method, headers):
         envelope = normalize(key=key, method=method, headers=headers, body=raw)
     except (ValueError, TypeError, UnicodeError, RecursionError):
         return result
-    if envelope.get("body_state") == "parsed":
+    if envelope["body"]["state"] == "parsed":
         return {"fidelity": "F2", "reason": "parsed_representation", "evidence": envelope}
     return result
