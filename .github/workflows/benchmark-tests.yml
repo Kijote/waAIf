@@ -80,6 +80,8 @@ jobs:
           curl --noproxy '*' --fail --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:8090/health
       - name: Capture and project synthetic requests
         run: python3 scripts/body_pipeline.py
+      - name: Validate multi-format audit capture and detection
+        run: python3 scripts/multiformat_pipeline.py
       - name: Compare detector alerts on synthetic holdout
         run: python3 scripts/compare_detectors.py
       - name: Cleanup
