@@ -25,7 +25,7 @@ jobs:
           from huggingface_hub import HfApi
           from datasets import get_dataset_split_names
           repo = "burpheart/Internet-background-noise"
-          info = HfApi().dataset_info(repo, token=False, timeout=20)
+          info = HfApi().dataset_info(repo, revision='a92ffd4bb88d12a9c8860c375d4135fe24d0c4ce', token=False, timeout=20)
           print("Dataset revision:", info.sha)
           splits = get_dataset_split_names(repo, revision=info.sha, trust_remote_code=False, token=False)
           print("Available splits:", splits)
@@ -35,4 +35,6 @@ jobs:
               f.write(info.sha)
           PY
       - name: Stream at most 1000 records
-        run: python benchmarks/http-security/scripts/honeypot_probe.py --revision "$(cat /tmp/waaif-revision)" --limit 1000
+        run: |
+          ulimit -c 0
+          python benchmarks/http-security/scripts/honeypot_probe.py --revision "$(cat /tmp/waaif-revision)" --limit 1000
