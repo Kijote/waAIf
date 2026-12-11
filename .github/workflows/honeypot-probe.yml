@@ -42,7 +42,7 @@ jobs:
           with open("/tmp/waaif-parquet-url", "w") as f:
               f.write(hf_hub_url(repo, candidates[0], repo_type="dataset", revision=conversion_revision))
           PY
-      - name: Test fidelity projection
+      - name: Test corrected fidelity projection
         run: python -m unittest discover -s collector -p test_evidence_fidelity.py
       - name: Test source parameter projection
         run: python -m unittest discover -s collector -p test_external_parameters.py
