@@ -46,8 +46,8 @@ jobs:
         run: python -m unittest discover -s collector -p test_evidence_fidelity.py
       - name: Test source parameter projection
         run: python -m unittest discover -s collector -p test_external_parameters.py
-      - name: Stream at most 500 records
+      - name: Stream at most 5000 records
         run: |
           ulimit -c 0
           python -c "import duckdb; duckdb.connect().execute('INSTALL httpfs')"
-          /usr/bin/time -v python benchmarks/http-security/scripts/honeypot_probe.py --url "$(cat /tmp/waaif-parquet-url)" --limit 500
+          /usr/bin/time -v python benchmarks/http-security/scripts/honeypot_probe.py --url "$(cat /tmp/waaif-parquet-url)" --limit 5000
