@@ -39,7 +39,7 @@ def stream_parquet(url,limit=100000,honeypot=False):
         db.execute("SET threads=1")
         db.execute("LOAD httpfs")
         db.execute("SET auto_fallback_to_full_download=false")
-        columns = '"Method", "Path", "Header", "Body"' if honeypot else "*"
+        columns = '"Method", "Path", "Header", "Body", "BodyParam", "UriParam", "Data", "Body_hash", "Data_hash"' if honeypot else "*"
         cursor=db.execute("SELECT "+columns+" FROM read_parquet(?) LIMIT ?",[url,limit])
         names=[d[0] for d in cursor.description]
         while True:
