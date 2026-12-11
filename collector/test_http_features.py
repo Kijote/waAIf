@@ -15,5 +15,5 @@ class FeatureTests(unittest.TestCase):
             self.assertEqual(next(n["count"] for n in f["nodes"] if n["path"]==["query","duplicates"]),1)
 
     def test_unsupported(self):
-        e = normalize(key=b"k"*32, method="POST", headers=[("Content-Type","application/xml")],body=b"<x/>")
+        e = normalize(key=b"k"*32, method="POST", headers=[("Content-Type","application/octet-stream")],body=b"<x/>")
         self.assertEqual(features(e)["body_state"],"unsupported")
