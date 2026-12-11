@@ -30,3 +30,9 @@ The synthetic structural_evidence module emits keyed field references, container
 Input is limited to 16 KiB, depth 12 and 512 emitted nodes. Duplicate keys and non-finite numbers are rejected. These are projection limits, not a complete resource-isolation boundary. Output size can exceed input size; production integration requires explicit output and storage quotas.
 
 Stable field references allow schema drift comparisons within a key scope. They do not preserve field meaning or unknown string semantics. This is a structural signal, not a semantic sanitizer. Live capture and external export remain disabled.
+
+## Integrated synthetic evidence pipeline
+
+evidence_pipeline.ingest selects metadata (default), structural or semantic projection and stores a versioned document in SQLite keyed by request ID. Raw policy is rejected. The prototype rejects duplicate IDs, inputs above 16 KiB, projected documents above 128 KiB and writes beyond 1,000 records. It stops rather than evicting records. The caller owns the database connection and key; use a dedicated connection without an active transaction.
+
+structural_signature compares exact projected paths and types. It is not a trained detector, and array length changes can change signatures. The test exercises projection, persistence and shape comparison with synthetic inputs only. No live WAF body capture, automatic policy selection, retention scheduler, encryption, tenant isolation or external export is implemented. The evidence table is not yet joined to the HTTP collector database.
