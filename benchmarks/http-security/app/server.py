@@ -14,6 +14,19 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
 
+    def do_POST(self):
+        size = int(self.headers.get("Content-Length", "0"))
+        if self.path != "/api/items" or not 0 < size <= 16384:
+            self.send_error(400)
+            return
+        try:
+            json.loads(self.rfile.read(size))
+        except ValueError:
+            self.send_error(400)
+            return
+        self.send_response(204)
+        self.end_headers()
+
     def log_message(self, format, *args):
         pass
 
