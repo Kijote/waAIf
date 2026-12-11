@@ -3,10 +3,12 @@ on:
   push:
     paths:
       - 'benchmarks/http-security/**'
+      - 'collector/**'
       - '.github/workflows/benchmark-tests.yml'
   pull_request:
     paths:
       - 'benchmarks/http-security/**'
+      - 'collector/**'
       - '.github/workflows/benchmark-tests.yml'
 permissions:
   contents: read
@@ -20,6 +22,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s benchmarks/http-security/scripts -v
+      - run: python -m unittest discover -s collector -v
   docker-correlation:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -39,6 +42,8 @@ jobs:
           cat /tmp/legitimate.jsonl /tmp/reconnaissance.jsonl > /tmp/truth.jsonl
           docker compose exec -T nginx cat /var/log/nginx/access.jsonl > /tmp/nginx.jsonl
           python3 scripts/correlate.py /tmp/truth.jsonl /tmp/nginx.jsonl
+          python3 ../../collector/http_collector.py /tmp/nginx.jsonl /tmp/events.db --source lab
+          python3 -c 'import sqlite3; db=sqlite3.connect("/tmp/events.db"); assert db.execute("SELECT count(*) FROM events").fetchone()[0] >= 80'
       - name: Cleanup
         if: always()
         run: docker compose down -v
