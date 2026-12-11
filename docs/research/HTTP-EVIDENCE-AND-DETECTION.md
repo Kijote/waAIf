@@ -52,7 +52,16 @@ Five structural contract violations were detected only by waAIf, at the cost of 
 
 ## Current experiment
 
-The field model and an exact-shape control receive identical 40-example training sets including 10 approved optional-field examples. The original exact-shape model retains its original training. All evaluate the unchanged 35-request holdout. This separates the effect of better training coverage from the effect of changing algorithms. Results are pending CI at publication. No independent external dataset has been evaluated.
+The field model and an exact-shape control receive identical 40-example training sets including 10 approved optional-field examples. The original exact-shape model retains its original training. All evaluate the unchanged 35-request holdout. This separates the effect of better training coverage from the effect of changing algorithms. Run 75 completed successfully: https://github.com/Kijote/waAIf/actions/runs/48837726492
+
+| Detector | TP | FP | TN | FN | Precision | Recall | FPR |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Original exact shape | 5 | 5 | 20 | 5 | 50% | 50% | 20% |
+| Exact shape, matched training | 5 | 0 | 25 | 5 | 100% | 50% | 0% |
+| Field model | 5 | 0 | 25 | 5 | 100% | 50% | 0% |
+| CRS or field model | 5 | 0 | 25 | 5 | 100% | 50% | 0% |
+
+Improved training coverage is sufficient to explain the observed reduction in false positives. No incremental field-model advantage has been established. A separate holdout containing unseen combinations of individually learned optional fields is needed, including invalid cross-field combinations to expose the field model's limitations. Zero observed false positives among 25 benign fixtures does not establish a zero population false-positive rate. No independent external dataset has been evaluated.
 
 ## Remaining work and release gates
 
