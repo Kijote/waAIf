@@ -26,7 +26,9 @@ def stream_hf(repo, revision, split, config=None):
     from datasets import load_dataset
     return load_dataset(repo,name=config,revision=revision,split=split,streaming=True,trust_remote_code=False)
 
-def stream_parquet(url):
+def stream_parquet(url,limit=100000):
+    if not 1<=limit<=100000:
+        raise ValueError("invalid record limit")
     from urllib.parse import urlsplit
     parsed=urlsplit(url)
     if parsed.scheme!="https" or parsed.hostname!="huggingface.co" or parsed.username or parsed.password or parsed.query or parsed.fragment or not re.search(r"/resolve/[0-9a-f]{40}/",parsed.path) or not parsed.path.endswith(".parquet"):
@@ -35,7 +37,7 @@ def stream_parquet(url):
     with duckdb.connect(":memory:") as db:
         db.execute("SET memory_limit='256MB'")
         db.execute("SET threads=1")
-        cursor=db.execute("SELECT * FROM read_parquet(?)",[url])
+        cursor=db.execute("SELECT * FROM read_parquet(?) LIMIT ?",[url,limit])
         names=[d[0] for d in cursor.description]
         while True:
             batch=cursor.fetchmany(64)
