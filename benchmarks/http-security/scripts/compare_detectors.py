@@ -56,6 +56,16 @@ def main():
             if response.status != 204 or rid in expected:
                 raise RuntimeError("unexpected response or duplicate ID")
             expected[rid] = (category, malicious, raw)
+    # Independent synthetic reconnaissance control, excluded from fixture metrics.
+    from urllib.error import HTTPError
+    try:
+        with opener.open("http://127.0.0.1:8090/.git/config", timeout=5) as response:
+            control_id = response.headers["X-Request-ID"]
+    except HTTPError as response:
+        control_id = response.headers["X-Request-ID"]
+    if not control_id or control_id in expected:
+        raise RuntimeError("invalid control ID")
+    control_matches = []
     output = subprocess.check_output(COMPOSE + ["logs", "--no-log-prefix", "waf"],
                                      text=True, stderr=subprocess.DEVNULL)
     rows = []
@@ -68,7 +78,11 @@ def main():
         if not isinstance(row, dict):
             continue
         event = extract(row)
-        if not event or event["request_id"] not in expected:
+        if not event:
+            continue
+        if event["request_id"] == control_id:
+            control_matches.append(949110 in {int(rule) for rule in event["rule_ids"]})
+        if event["request_id"] not in expected:
             continue
         rid = event["request_id"]
         category, malicious, raw = expected[rid]
@@ -85,6 +99,8 @@ def main():
         waaif = state == "anomalous"
         rows.append(dict(category=category, malicious=malicious, crs=crs,
                          waaif=waaif, combined=crs or waaif))
+    if control_matches != [True]:
+        raise RuntimeError("CRS threshold positive control failed")
     if seen != set(expected):
         raise RuntimeError("incomplete audit coverage")
     result = {d: metrics(rows, d) for d in ("crs", "waaif", "combined")}
