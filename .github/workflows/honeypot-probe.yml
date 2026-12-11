@@ -1,0 +1,38 @@
+name: Public honeypot streaming probe
+on:
+  push:
+    paths:
+      - '.github/workflows/honeypot-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install 'datasets==3.6.0'
+      - name: Resolve public revision and inspect split metadata
+        run: |
+          python - <<'PY'
+          from huggingface_hub import HfApi
+          from datasets import get_dataset_split_names
+          repo = "burpheart/Internet-background-noise"
+          info = HfApi().dataset_info(repo, token=False, timeout=20)
+          print("Dataset revision:", info.sha)
+          splits = get_dataset_split_names(repo, revision=info.sha, trust_remote_code=False, token=False)
+          print("Available splits:", splits)
+          if "http_2024" not in splits:
+              raise SystemExit("Expected split unavailable; review source schema")
+          with open("/tmp/waaif-revision", "w") as f:
+              f.write(info.sha)
+          PY
+      - name: Stream at most 1000 records
+        run: python benchmarks/http-security/scripts/honeypot_probe.py --revision "$(cat /tmp/waaif-revision)" --limit 1000
