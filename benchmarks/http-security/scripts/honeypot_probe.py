@@ -4,6 +4,7 @@ import itertools
 import json
 import secrets
 import sys
+import time
 from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -13,7 +14,8 @@ from http_normalization import normalize
 from evidence_fidelity import assess
 from external_parameters import parameter_projection, digest_status
 
-def probe(rows,limit):
+def probe(rows,limit,progress_every=0):
+    started=time.monotonic()
     key=secrets.token_bytes(32)
     counts=Counter()
     for row in itertools.islice(rows,limit):
@@ -72,6 +74,8 @@ def probe(rows,limit):
         except (ValueError,TypeError,KeyError,UnicodeError,RecursionError):
             counts["invalid_or_unsupported"]+=1
             counts["rejection:"+reason]+=1
+        if progress_every and counts["records"] % progress_every == 0:
+            print(json.dumps({"partial": True, "elapsed_seconds": round(time.monotonic()-started, 2), "counts": dict(counts)}, sort_keys=True), flush=True, file=sys.stderr)
     return dict(counts)
 
 def main():
@@ -79,7 +83,10 @@ def main():
     p.add_argument("--revision")
     p.add_argument("--url")
     p.add_argument("--limit",type=int,default=1000)
+    p.add_argument("--progress-every",type=int,default=0)
     a=p.parse_args()
+    if a.progress_every < 0:
+        p.error("invalid progress interval")
     if not 1<=a.limit<=100000:
         p.error("invalid limit")
     if bool(a.url)==bool(a.revision):
@@ -87,7 +94,7 @@ def main():
     rows=stream_parquet(a.url,limit=a.limit,honeypot=True) if a.url else stream_hf("burpheart/Internet-background-noise",a.revision,"http_2024")
     iterator=iter(rows)
     try:
-        result=probe(iterator,a.limit)
+        result=probe(iterator,a.limit,a.progress_every)
     finally:
         if hasattr(iterator,"close"):
             iterator.close()
