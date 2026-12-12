@@ -1,0 +1,27 @@
+services:
+  nginx:
+    ports: ["127.0.0.1:8090:81"]
+    volumes:
+      - ./configs/nginx/waf-gateway.conf:/etc/nginx/conf.d/waf-gateway.conf:ro
+    depends_on: [app, waf]
+  waf:
+    image: owasp/modsecurity-crs:nginx@sha256:ccec5e3ecd1dcf6b48903268f4fe415fd17914e8bf30fc21263fd05cc7045f29
+    ports: ["127.0.0.1:8089:8080"]
+    environment:
+      BACKEND: http://app:8080
+      PORT: "8080"
+      MODSEC_RULE_ENGINE: DetectionOnly
+      MODSEC_REQ_BODY_ACCESS: "On"
+      MODSEC_RESP_BODY_ACCESS: "Off"
+      MODSEC_AUDIT_ENGINE: "On"
+      MODSEC_AUDIT_LOG_FORMAT: JSON
+      MODSEC_AUDIT_LOG_TYPE: Serial
+      MODSEC_AUDIT_LOG_PARTS: ABHZ
+      MODSEC_AUDIT_LOG: /dev/stdout
+    depends_on: [app]
+    networks: [lab]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "2"
