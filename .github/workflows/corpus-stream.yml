@@ -1,0 +1,36 @@
+name: Remote corpus inspection
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: Reviewed public Hugging Face dataset ID
+        required: true
+      revision:
+        description: Immutable dataset commit SHA
+        required: true
+      split:
+        description: Dataset split
+        default: train
+      limit:
+        description: Maximum records
+        default: '1000'
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install 'datasets==3.6.0'
+      - name: Inspect remote records
+        env:
+          DATASET_REPO: ${{ inputs.repo }}
+          DATASET_REVISION: ${{ inputs.revision }}
+          DATASET_SPLIT: ${{ inputs.split }}
+          RECORD_LIMIT: ${{ inputs.limit }}
+          HF_HUB_DISABLE_TELEMETRY: '1'
+        run: python benchmarks/http-security/scripts/stream_corpus.py --source huggingface --repo "$DATASET_REPO" --revision "$DATASET_REVISION" --split "$DATASET_SPLIT" --limit "$RECORD_LIMIT"

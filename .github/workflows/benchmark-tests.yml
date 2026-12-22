@@ -1,0 +1,89 @@
+name: HTTP benchmark replay tests
+on:
+  push:
+    paths:
+      - 'benchmarks/http-security/**'
+      - 'collector/**'
+      - '.github/workflows/benchmark-tests.yml'
+  pull_request:
+    paths:
+      - 'benchmarks/http-security/**'
+      - 'collector/**'
+      - '.github/workflows/benchmark-tests.yml'
+permissions:
+  contents: read
+jobs:
+  replay-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s benchmarks/http-security/scripts -v
+      - run: python -m unittest discover -s collector -v
+  docker-correlation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: benchmarks/http-security
+    steps:
+      - uses: actions/checkout@v5
+      - name: Start lab
+        run: |
+          docker compose up -d
+          curl --noproxy '*' --fail --retry 15 --retry-all-errors --retry-delay 1 http://127.0.0.1:8088/health
+      - name: Replay and correlate
+        run: |
+          python3 scripts/replay.py --scenario legitimate --repeats 10 --output /tmp/legitimate.jsonl
+          python3 scripts/replay.py --scenario reconnaissance --repeats 10 --output /tmp/reconnaissance.jsonl
+          cat /tmp/legitimate.jsonl /tmp/reconnaissance.jsonl > /tmp/truth.jsonl
+          docker compose exec -T nginx cat /var/log/nginx/access.jsonl > /tmp/nginx.jsonl
+          python3 scripts/correlate.py /tmp/truth.jsonl /tmp/nginx.jsonl
+          python3 ../../collector/http_collector.py /tmp/nginx.jsonl /tmp/events.db --source lab
+          python3 -c 'import sqlite3; db=sqlite3.connect("/tmp/events.db"); assert db.execute("SELECT count(*) FROM events").fetchone()[0] >= 80'
+      - name: Cleanup
+        if: always()
+        run: docker compose down -v
+  waf-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: benchmarks/http-security
+    steps:
+      - uses: actions/checkout@v5
+      - name: Start baseline and WAF
+        run: |
+          docker compose -f compose.yaml -f compose.waf.yaml up -d
+          for port in 8088 8089; do
+            curl --noproxy '*' --fail --retry 20 --retry-all-errors --retry-delay 2 "http://127.0.0.1:$port/health"
+          done
+      - name: Compare responses and inspect audit counts
+        run: python3 scripts/waf_smoke.py
+      - name: Cleanup
+        if: always()
+        run: docker compose -f compose.yaml -f compose.waf.yaml down -v
+  body-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: benchmarks/http-security
+    steps:
+      - uses: actions/checkout@v5
+      - name: Start synthetic body lab
+        run: |
+          docker compose -f compose.yaml -f compose.waf.yaml -f compose.body.yaml up -d
+          curl --noproxy '*' --fail --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:8090/health
+      - name: Capture and project synthetic requests
+        run: python3 scripts/body_pipeline.py
+      - name: Validate multi-format audit capture and detection
+        run: python3 scripts/multiformat_pipeline.py
+      - name: Compare detector alerts on synthetic holdout
+        run: python3 scripts/compare_detectors.py
+      - name: Cleanup
+        if: always()
+        run: docker compose -f compose.yaml -f compose.waf.yaml -f compose.body.yaml down -v
